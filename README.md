@@ -19,5 +19,3 @@ Windows 10 ve 11 için geliştirilmiş, **Alt + Space** kısayoluyla açılan h�
 2. **Alt + Space** tuşlarına basarak komut paletini açın.
 3. Bir uygulama adı, hesaplama veya komut yazıp **Enter** tuşuna basın.
 4. **Esc** tuşuyla paleti gizleyin. Sağ üstteki ayarlardan görünümü ve kısayolları değiştirebilirsiniz.
-
-Örnekler: 2^10, not def, g rust egui, yt rust, gpt rust nedir, > kilitle.
