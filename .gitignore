@@ -1,0 +1,23 @@
+/target/
+/target-msvc/
+/config.json
+
+# Local builds and packaged releases belong in GitHub Releases.
+/*.exe
+/*.msi
+/*.zip
+/*.pdb
+/dist/
+
+# Editor files and local credentials.
+/.idea/
+/.vs/
+*.tmp
+*.bak
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
