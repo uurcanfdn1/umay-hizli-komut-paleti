@@ -2,7 +2,7 @@
 ; Per-user installation: no administrator privileges required.
 #define MyAppName "Umay Hızlı Komut Paleti"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.1"
+  #define MyAppVersion "0.1.2"
 #endif
 #define MyAppPublisher "Umay"
 #define MyAppExeName "HizliKomutPaleti.exe"

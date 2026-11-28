@@ -322,7 +322,7 @@ mod actions {
 #[cfg(windows)]
 mod settings {
     use serde::{Deserialize, Serialize};
-    use std::{fs, path::PathBuf};
+    use std::{fs, io::{self, Write}, path::{Path, PathBuf}};
 
     #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
     pub struct Quicklink {
@@ -517,33 +517,75 @@ mod settings {
     }
 
     impl Config {
-        pub fn path() -> PathBuf {
+        // EXE/kurulum klasörü yerine kalıcı Windows kullanıcı klasörü.
+        pub fn path() -> Result<PathBuf, String> {
+            let root = std::env::var_os("APPDATA")
+                .filter(|value| !value.is_empty())
+                .or_else(|| std::env::var_os("LOCALAPPDATA").filter(|value| !value.is_empty()))
+                .ok_or("Windows kullanıcı ayar klasörü bulunamadı.")?;
+            Ok(Self::path_in(Path::new(&root)))
+        }
+
+        fn path_in(root: &Path) -> PathBuf {
+            root.join("Umay").join("HizliKomutPaleti").join("config.json")
+        }
+
+        pub(crate) fn legacy_path() -> PathBuf {
             std::env::current_exe()
                 .ok()
                 .and_then(|p| p.parent().map(|p| p.join("config.json")))
                 .unwrap_or_else(|| PathBuf::from("config.json"))
         }
+
         pub fn load() -> Self {
-            let data = fs::read(Self::path()).ok();
-            let needs_migration = data
-                .as_ref()
-                .and_then(|raw| serde_json::from_slice::<serde_json::Value>(raw).ok())
+            Self::path()
+                .map(|path| Self::load_from_paths(&path, &Self::legacy_path()))
+                .unwrap_or_default()
+        }
+
+        fn load_from_paths(path: &Path, legacy: &Path) -> Self {
+            // Yeni config varsa asla eski EXE yanındaki dosyayla ezme.
+            let (data, from_legacy) = match fs::read(path) {
+                Ok(data) => (data, false),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    match fs::read(legacy) {
+                        Ok(data) => (data, true),
+                        Err(_) => return Self::default(),
+                    }
+                }
+                Err(_) => return Self::default(),
+            };
+            let needs_migration = serde_json::from_slice::<serde_json::Value>(&data)
+                .ok()
                 .is_some_and(|value| value.get("quicklinks").is_none());
-            let mut config = data
-                .and_then(|bytes| serde_json::from_slice::<Self>(&bytes).ok())
-                .unwrap_or_default();
+            // Bozuk JSON'u sessizce yeni ayar dosyası olarak yazma.
+            let Ok(mut config) = serde_json::from_slice::<Self>(&data) else {
+                return Self::default();
+            };
             config.width = config.width.clamp(500.0, 850.0);
             config.vertical_position = config.vertical_position.clamp(0.0, 1.0);
             config.font_scale = config.font_scale.clamp(0.85, 1.2);
             config.dimming = config.dimming.clamp(0.0, 0.9);
-            if needs_migration {
-                let _ = config.save();
+            if from_legacy || needs_migration {
+                // Eski dosya yedek olarak kalır; taşıma hatasında içerik
+                // yine de bu oturumda kullanılır.
+                let _ = config.save_to(path);
             }
             config
         }
         pub fn save(&self) -> Result<(), String> {
+            self.save_to(&Self::path()?)
+        }
+
+        fn save_to(&self, path: &Path) -> Result<(), String> {
             let content = serde_json::to_vec_pretty(self).map_err(|e| e.to_string())?;
-            fs::write(Self::path(), content).map_err(|e| e.to_string())
+            let parent = path.parent().ok_or("Ayar klasörü bulunamadı.")?;
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(|e| e.to_string())?;
+            temporary.write_all(&content).map_err(|e| e.to_string())?;
+            temporary.as_file().sync_all().map_err(|e| e.to_string())?;
+            temporary.persist(path).map_err(|e| e.error.to_string())?;
+            Ok(())
         }
         pub fn preset(&mut self, p: &Preset) {
             self.theme = p.name.to_owned();
@@ -558,6 +600,65 @@ mod settings {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        fn isolated_paths() -> (tempfile::TempDir, PathBuf, PathBuf) {
+            let root = tempfile::tempdir().unwrap();
+            let path = Config::path_in(root.path());
+            let legacy = root.path().join("old").join("config.json");
+            fs::create_dir_all(legacy.parent().unwrap()).unwrap();
+            (root, path, legacy)
+        }
+
+        #[test]
+        fn migrates_legacy_config_without_deleting_original() {
+            let (_root, path, legacy) = isolated_paths();
+            let old = r#"{"theme":"Kişisel Tema","width":635.0,"hotkey":"ctrl+Space","quicklinks":[{"alias":"docs","title":"Belgeler","url":"https://example.com","copy_query":false}]}"#;
+            fs::write(&legacy, old).unwrap();
+            let loaded = Config::load_from_paths(&path, &legacy);
+            assert_eq!(loaded.theme, "Kişisel Tema");
+            assert_eq!(loaded.width, 635.0);
+            assert_eq!(loaded.quicklinks[0].alias, "docs");
+            assert_eq!(loaded.hotkey, "ctrl+Space");
+            let migrated: Config = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            assert_eq!(migrated.quicklinks[0].alias, "docs");
+            assert_eq!(fs::read_to_string(&legacy).unwrap(), old);
+        }
+
+        #[test]
+        fn existing_new_config_has_priority_over_legacy() {
+            let (_root, path, legacy) = isolated_paths();
+            let mut new = Config::default();
+            new.theme = "Yeni Tema".to_owned();
+            new.save_to(&path).unwrap();
+            fs::write(&legacy, r#"{"theme":"Eski Tema"}"#).unwrap();
+            let loaded = Config::load_from_paths(&path, &legacy);
+            assert_eq!(loaded.theme, "Yeni Tema");
+            assert_eq!(fs::read(&path).unwrap(), serde_json::to_vec_pretty(&new).unwrap());
+        }
+
+        #[test]
+        fn invalid_old_config_is_preserved() {
+            let (_root, path, legacy) = isolated_paths();
+            fs::write(&legacy, "{ bozuk json").unwrap();
+            let loaded = Config::load_from_paths(&path, &legacy);
+            assert_eq!(loaded.theme, Config::default().theme);
+            assert!(!path.exists());
+            assert_eq!(fs::read_to_string(&legacy).unwrap(), "{ bozuk json");
+        }
+
+        #[test]
+        fn saving_replaces_old_config_without_extra_files() {
+            let (_root, path, _legacy) = isolated_paths();
+            let mut first = Config::default();
+            first.theme = "İlk Tema".to_owned();
+            first.save_to(&path).unwrap();
+            let mut next = first.clone();
+            next.theme = "Son Tema".to_owned();
+            next.save_to(&path).unwrap();
+            let loaded: Config = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+            assert_eq!(loaded.theme, "Son Tema");
+            assert_eq!(fs::read_dir(path.parent().unwrap()).unwrap().count(), 1);
+        }
 
         #[test]
         fn legacy_config_preserves_existing_preferences_and_adds_defaults() {
@@ -2628,7 +2729,9 @@ mod launcher {
 
     pub fn run() -> eframe::Result {
         let mut config = Config::load();
-        if !Config::path().exists() {
+        // Yeni ve eski dosya da yoksa ilk kurulum varsayılanlarını yaz.
+        // Bozuk eski dosyayı göç sırasında varsayılanlarla ezme.
+        if Config::path().is_ok_and(|path| !path.exists()) && !Config::legacy_path().exists() {
             let _ = config.save();
         }
         let manager = GlobalHotKeyManager::new().expect("Global hotkey manager oluşturulamadı");

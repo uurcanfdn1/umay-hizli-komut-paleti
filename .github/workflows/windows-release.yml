@@ -48,7 +48,7 @@ jobs:
           if (-not $compiler -or -not (Test-Path -LiteralPath $compiler)) {
             throw "Inno Setup compiler ISCC.exe not found"
           }
-          $version = '0.1.1'
+          $version = '0.1.2'
           if ($env:GITHUB_REF -match '^refs/tags/v(\d+\.\d+\.\d+)$') {
             $version = $Matches[1]
           }
@@ -95,19 +95,19 @@ jobs:
         run: |
           $releases = gh release list --repo $env:GITHUB_REPOSITORY --json tagName --limit 100 | ConvertFrom-Json
           if ($LASTEXITCODE -ne 0) { throw 'GitHub releases could not be listed' }
-          if (@($releases.tagName) -contains 'v0.1.1') {
+          if (@($releases.tagName) -contains 'v0.1.2') {
             "create=false" >> $env:GITHUB_OUTPUT
           } else {
             "create=true" >> $env:GITHUB_OUTPUT
           }
 
-      - name: Publish initial setup release
+      - name: Publish Windows v0.1.2 release
         if: github.ref == 'refs/heads/main' && steps.setup_release.outputs.create == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v0.1.1
+          tag_name: v0.1.2
           target_commitish: main
-          name: v0.1.1 - Windows Setup
+          name: v0.1.2 - Windows Setup
           body: |
             Windows için kurulum sihirbazı.
 
