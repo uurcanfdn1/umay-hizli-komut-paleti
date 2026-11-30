@@ -1,8 +1,8 @@
-; Umay Hizli Komut Paleti - classic Windows installation wizard.
+; Hızlı Komut Paleti - classic Windows installation wizard.
 ; Per-user installation: no administrator privileges required.
-#define MyAppName "Umay Hızlı Komut Paleti"
+#define MyAppName "Hızlı Komut Paleti"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.2"
+  #define MyAppVersion "0.1.3"
 #endif
 #define MyAppPublisher "Umay"
 #define MyAppExeName "HizliKomutPaleti.exe"
@@ -17,7 +17,7 @@ AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
 DefaultDirName={localappdata}\Programs\Umay\Hızlı Komut Paleti
-DefaultGroupName=Umay
+DefaultGroupName=Hızlı Komut Paleti
 DisableDirPage=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -26,7 +26,7 @@ WizardStyle=modern
 SetupIconFile=..\assets\launcher.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 OutputDir=..\dist
-OutputBaseFilename=Umay-Hizli-Komut-Paleti-Setup
+OutputBaseFilename=Hizli-Komut-Paleti-Setup
 Compression=lzma
 SolidCompression=yes
 CloseApplications=yes
@@ -43,8 +43,12 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\{#MyAppExeName}"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+Type: files; Name: "{autoprograms}\Umay\Umay Hızlı Komut Paleti.lnk"
+Type: files; Name: "{autodesktop}\Umay Hızlı Komut Paleti.lnk"
+
 [Icons]
-Name: "{autoprograms}\Umay\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
