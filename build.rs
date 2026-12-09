@@ -4,8 +4,8 @@ fn main() {
         winresource::WindowsResource::new()
             .set("ProductName", "Hızlı Komut Paleti")
             .set("FileDescription", "Hızlı Komut Paleti")
-            .set("FileVersion", "0.1.3")
-            .set("ProductVersion", "0.1.3")
+            .set("FileVersion", "0.1.4")
+            .set("ProductVersion", "0.1.4")
             .set_icon("assets/launcher.ico")
             .compile()
             .expect("Windows uygulama ikonu EXE'ye eklenemedi");

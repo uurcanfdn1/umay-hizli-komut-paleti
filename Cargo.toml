@@ -1,6 +1,6 @@
 [package]
 name = "hizli-komut-paleti"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 description = "Windows 10/11 icin Alt+Space komut paleti"
 
